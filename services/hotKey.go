@@ -38,7 +38,19 @@ func (t *ScreenshotService) applyHotkey(combo string) {
 		log.Printf("hotkey parse hatası (%q): %v", combo, err)
 		return
 	}
+
+	// Sade PrintScreen için RegisterHotKey güvenilir değil: Windows 10/11
+	// tuşu Ekran Alıntısı Aracı'na atadığı için kayıt genelde reddediliyor.
+	// Bu kombinasyonu düşük seviye klavye kancası yakalar (printscreen.go).
+	onlyPrintScreen := vk == vkSnapshot && mods == 0
+	printScreenHotkey.Store(onlyPrintScreen)
+
 	procUnregisterHotKey.Call(0, hotKeyID)
+	if onlyPrintScreen {
+		log.Printf("global hotkey: %s klavye kancasıyla dinleniyor (id=%d)", combo, hotKeyID)
+		return
+	}
+
 	ret, _, _ := procRegisterHotKey.Call(
 		0,
 		hotKeyID,

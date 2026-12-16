@@ -7,6 +7,7 @@ import KeyboardShortcuts from '@pages/KeyboardShortcuts';
 import Settings from '@pages/Settings';
 import Selection from '@pages/Selection';
 import Overlay from "@pages/Overlay"
+import Editor from "@pages/Editor"
 import "@assets/app.css"
 import "./i18n"
 
@@ -22,6 +23,7 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
           <Route path="/settings/shortcuts" element={<KeyboardShortcuts />} />
         </Route>
         <Route path="/overlay" element={<Overlay />} />
+        <Route path="/editor" element={<Editor />} />
       </Routes>
     </HashRouter>
   </React.StrictMode>

@@ -6,9 +6,10 @@ import {
     Check,
     CircleAlert,
     Copy,
+    Crop,
     Download,
     Lock,
-    Pencil,
+    RotateCcw,
     Search,
     SearchX,
     X,
@@ -16,8 +17,16 @@ import {
 import { GetSettings, SaveSettings } from "@wails/wareon/services/screenshotservice";
 import type { AppSettings } from "@wails/wareon/services/models";
 
-type EditableField = "hotkey" | "overlayCopy" | "overlaySave" | "overlayCancel";
+type EditableField = "hotkey" | "overlayCopy" | "overlaySave" | "overlayCancel" | "overlayReselect";
 type KbdSize = "sm" | "md" | "lg";
+
+const DEFAULT_COMBOS: Record<EditableField, string> = {
+    hotkey: "PrintScreen",
+    overlayCopy: "Ctrl+C",
+    overlaySave: "Ctrl+S",
+    overlayCancel: "Escape",
+    overlayReselect: "Ctrl+R",
+};
 
 type RowDef = {
     icon: ElementType;
@@ -56,13 +65,13 @@ const Kbd = ({
 }) => {
     const dims =
         size === "lg"
-            ? "h-9 min-w-9 rounded-lg px-3 text-[12.5px] font-semibold"
+            ? "h-9 min-w-9 rounded-[10px] px-3 text-[12px] font-semibold tracking-[-0.01em]"
             : size === "sm"
-              ? "h-6 min-w-6 rounded-md px-1.5 text-[10px] font-medium"
-              : "h-7 min-w-7 rounded-md px-2 text-[11px] font-medium";
+              ? "h-6 min-w-6 rounded-[7px] px-1.5 text-[10px] font-medium tracking-[-0.01em]"
+              : "h-7 min-w-7 rounded-lg px-2 text-[11px] font-medium tracking-[-0.01em]";
     const skin = active ? "keycap-active" : "keycap";
     return (
-        <kbd className={`inline-flex items-center justify-center font-mono tracking-tight ${dims} ${skin}`}>
+        <kbd className={`inline-flex items-center justify-center ${dims} ${skin}`}>
             {children}
         </kbd>
     );
@@ -71,8 +80,8 @@ const Kbd = ({
 const Plus = ({ size = "md" }: { size?: KbdSize }) => (
     <span
         aria-hidden
-        className={`select-none font-mono text-sdbr-disabled/40 ${
-            size === "lg" ? "px-1.5 text-xs" : size === "sm" ? "px-1 text-[9px]" : "px-1 text-[10px]"
+        className={`select-none font-medium text-sdbr-disabled/35 ${
+            size === "lg" ? "px-1.5 text-[11px]" : size === "sm" ? "px-1 text-[9px]" : "px-1 text-[10px]"
         }`}
     >
         +
@@ -163,6 +172,8 @@ const ShortcutRow = ({
     return (
         <div>
             <div
+                id={row.field ? `shortcut-${row.field}` : undefined}
+                data-shortcut={row.field}
                 role={editable ? "button" : undefined}
                 aria-label={editable ? t("shortcuts.changeAria", { title }) : title}
                 aria-expanded={editable ? recording : undefined}
@@ -178,7 +189,7 @@ const ShortcutRow = ({
                           }
                         : undefined
                 }
-                
+
                 className={`group flex w-full  outline-0 flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3.5 text-left transition-colors duration-200 ${
                     recording ? "bg-card" : "bg-card hover:bg-card"
                 } ${editable && !recording ? "cursor-pointer" : ""} ${
@@ -187,13 +198,7 @@ const ShortcutRow = ({
                         : ""
                 }`}
             >
-                <span
-                    className={`grid size-9 shrink-0 place-items-center rounded-xl transition-colors duration-200 ${
-                        recording
-                            ? "bg-primary/10 text-primary"
-                            : "bg-window-b/55 text-foreground/65 group-hover:bg-primary/10 group-hover:text-primary"
-                    }`}
-                >
+                <span className={recording ? "shortcut-icon shortcut-icon--active" : "shortcut-icon"}>
                     <Icon className="size-4" strokeWidth={1.9} />
                 </span>
 
@@ -217,11 +222,11 @@ const ShortcutRow = ({
                             <Check className="size-3.5" strokeWidth={3} />
                             <span className="hidden sm:inline">{t("common.saved")}</span>
                         </span>
-                    ) : editable ? (
-                        <Pencil className="size-3.5 text-sdbr-disabled/50 transition-colors group-hover:text-primary" />
-                    ) : (
-                        <Lock className="size-3.5 text-sdbr-disabled/35" />
-                    )}
+                    ) : !editable ? (
+                        <span className="grid size-7 place-items-center rounded-lg text-sdbr-disabled/30">
+                            <Lock className="size-3.5" />
+                        </span>
+                    ) : null}
                 </div>
             </div>
 
@@ -255,7 +260,7 @@ const ShortcutRow = ({
                                         type="button"
                                         onClick={onClear}
                                         title={t("common.clear")}
-                                        className="ml-auto grid size-4.5 place-items-center rounded-full text-sdbr-disabled transition-colors hover:bg-window-b/60 hover:text-foreground"
+                                        className="ui-icon-btn ui-icon-btn--sm ml-auto"
                                     >
                                         <X className="size-2.5" />
                                     </button>
@@ -299,7 +304,7 @@ const ShortcutRow = ({
                             <button
                                 type="button"
                                 onClick={onCancel}
-                                className="h-9 rounded-xl px-3.5 text-[11.5px] font-medium text-sdbr-disabled transition-colors hover:bg-window-b/60 hover:text-foreground"
+                                className="ui-btn ui-btn--ghost"
                             >
                                 {t("common.cancel")}
                             </button>
@@ -307,11 +312,7 @@ const ShortcutRow = ({
                                 type="button"
                                 onClick={commit}
                                 disabled={!pendingCombo}
-                                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 text-[11.5px] font-medium transition-colors ${
-                                    pendingCombo
-                                        ? "bg-primary text-white hover:bg-primary/90"
-                                        : "cursor-not-allowed bg-window-b/55 text-sdbr-disabled/50"
-                                }`}
+                                className="ui-btn ui-btn--primary"
                             >
                                 <Check className="size-3.5" strokeWidth={2.5} />
                                 {conflict ? t("shortcuts.saveAnyway") : t("common.save")}
@@ -348,6 +349,7 @@ export default function KeyboardShortcuts() {
     const [liveCombo, setLiveCombo] = useState("");
     const [pendingCombo, setPendingCombo] = useState("");
     const [held, setHeld] = useState<string[]>([]);
+    const [resetDone, setResetDone] = useState(false);
     const pressedRef = useRef<Set<string>>(new Set());
     const lastComboRef = useRef("");
     const searchRef = useRef<HTMLInputElement>(null);
@@ -357,6 +359,26 @@ export default function KeyboardShortcuts() {
             .then((s) => s && setSettings(s))
             .catch(() => {});
     }, []);
+
+    const resetAll = async () => {
+        if (!settings) return;
+        setError(null);
+        try {
+            const next = { ...settings, ...DEFAULT_COMBOS };
+            await SaveSettings(next);
+            setSettings(next);
+            setRecording(null);
+            setPendingCombo("");
+            setLiveCombo("");
+            setHeld([]);
+            pressedRef.current.clear();
+            lastComboRef.current = "";
+            setResetDone(true);
+            window.setTimeout(() => setResetDone(false), 1600);
+        } catch (err: any) {
+            setError(err?.message || t("shortcuts.saveFailed"));
+        }
+    };
 
     const saveCombo = async (field: EditableField, combo: string) => {
         if (!settings) return;
@@ -485,6 +507,13 @@ export default function KeyboardShortcuts() {
                 field: "overlaySave",
             },
             {
+                icon: Crop,
+                titleKey: "shortcuts.reselect",
+                descKey: "shortcuts.reselectDesc",
+                combo: comboOf("overlayReselect", "Ctrl+R"),
+                field: "overlayReselect",
+            },
+            {
                 icon: X,
                 titleKey: "shortcuts.cancel",
                 descKey: "shortcuts.cancelDesc",
@@ -527,6 +556,7 @@ export default function KeyboardShortcuts() {
             ["overlayCopy", "shortcuts.copyClipboard"],
             ["overlaySave", "shortcuts.saveFile"],
             ["overlayCancel", "shortcuts.cancel"],
+            ["overlayReselect", "shortcuts.reselect"],
         ];
         const hit = others.find(([field, label]) => field !== recording && norm(settings[field]) === norm(pendingCombo));
         return hit ? t(hit[1]) : null;
@@ -542,28 +572,48 @@ export default function KeyboardShortcuts() {
                             {t("shortcuts.subtitle", { count: rows.length })}
                         </p>
                     </div>
-                    <div className="relative w-full shrink-0 sm:w-52">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-sdbr-disabled" />
-                        <input
-                            ref={searchRef}
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            placeholder={t("shortcuts.searchPlaceholder")}
-                            className="h-9 w-full rounded-xl border border-window-b bg-dl pl-8 pr-9 text-[11.5px] text-foreground outline-none transition-all placeholder:text-sdbr-disabled/60 focus:border-primary/45 focus:ring-2 focus:ring-primary/10"
-                        />
-                        {query ? (
-                            <button
-                                onClick={() => setQuery("")}
-                                title={t("shortcuts.clearSearch")}
-                                className="absolute right-2 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-sdbr-disabled transition-colors hover:text-foreground"
-                            >
-                                <X className="size-3" />
-                            </button>
-                        ) : (
-                            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-window-b bg-window-b/60 px-1 py-px font-mono text-[9px] text-sdbr-disabled/70">
-                                /
-                            </kbd>
-                        )}
+                    <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
+                        <button
+                            type="button"
+                            id="shortcuts-reset"
+                            onClick={() => void resetAll()}
+                            disabled={!settings}
+                            title={t("shortcuts.resetDefaults")}
+                            className="ui-btn ui-btn--soft shrink-0"
+                        >
+                            {resetDone ? (
+                                <Check className="size-3.5 text-primary" strokeWidth={2.5} />
+                            ) : (
+                                <RotateCcw className="size-3.5" />
+                            )}
+                            <span className="hidden sm:inline">
+                                {resetDone ? t("shortcuts.resetDone") : t("shortcuts.resetDefaults")}
+                            </span>
+                        </button>
+                        <div className="relative w-full shrink-0 sm:w-52">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-sdbr-disabled" />
+                            <input
+                                ref={searchRef}
+                                id="shortcuts-search"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder={t("shortcuts.searchPlaceholder")}
+                                className="ui-field pl-8 pr-9 text-[11.5px]"
+                            />
+                            {query ? (
+                                <button
+                                    onClick={() => setQuery("")}
+                                    title={t("shortcuts.clearSearch")}
+                                    className="ui-icon-btn absolute right-2 top-1/2 size-5 -translate-y-1/2 rounded-full"
+                                >
+                                    <X className="size-3" />
+                                </button>
+                            ) : (
+                                <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-window-b bg-window-b/60 px-1 py-px font-mono text-[9px] text-sdbr-disabled/70">
+                                    /
+                                </kbd>
+                            )}
+                        </div>
                     </div>
                 </div>
 

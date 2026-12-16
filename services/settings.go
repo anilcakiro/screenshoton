@@ -20,19 +20,25 @@ type AppSettings struct {
 	OverlayCopy       string `json:"overlayCopy"`
 	OverlaySave       string `json:"overlaySave"`
 	OverlayCancel     string `json:"overlayCancel"`
+	OverlayReselect   string `json:"overlayReselect"`
 	AfterSelect       string `json:"afterSelect"`
 	SaveDir           string `json:"saveDir"`
 	ShowCopiedHistory bool   `json:"showCopiedHistory"`
 	StartWithWindows  bool   `json:"startWithWindows"`
 	PrewarmOverlay    bool   `json:"prewarmOverlay"`
+
+	// BlockSystemPrintScreen, PrintScreen tuşunu Windows'un Ekran Alıntısı
+	// Aracı'ndan alıp yalnızca bu uygulamaya verir.
+	BlockSystemPrintScreen bool `json:"blockSystemPrintScreen"`
 }
 
 const (
-	defaultHotkey        = "PrintScreen"
-	defaultOverlayCopy   = "Ctrl+C"
-	defaultOverlaySave   = "Ctrl+S"
-	defaultOverlayCancel = "Escape"
-	defaultAfterSelect   = "manual"
+	defaultHotkey          = "PrintScreen"
+	defaultOverlayCopy     = "Ctrl+C"
+	defaultOverlaySave     = "Ctrl+S"
+	defaultOverlayCancel   = "Escape"
+	defaultOverlayReselect = "Ctrl+R"
+	defaultAfterSelect     = "manual"
 )
 
 var settingsMu sync.Mutex
@@ -54,6 +60,9 @@ func normalizeSettings(s AppSettings) AppSettings {
 	}
 	if s.OverlayCancel == "" {
 		s.OverlayCancel = defaultOverlayCancel
+	}
+	if s.OverlayReselect == "" {
+		s.OverlayReselect = defaultOverlayReselect
 	}
 	switch s.AfterSelect {
 	case "manual", "copy", "save":
@@ -132,9 +141,16 @@ func settingsPath() (string, error) {
 }
 func loadSettings() AppSettings {
 	s := AppSettings{
-		AutoSavePNG:       false,
-		Theme:             "system",
-		ShowCopiedHistory: true,
+		AutoSavePNG:            false,
+		Theme:                  "system",
+		Hotkey:                 defaultHotkey,
+		OverlayCopy:            defaultOverlayCopy,
+		OverlaySave:            defaultOverlaySave,
+		OverlayCancel:          defaultOverlayCancel,
+		OverlayReselect:        defaultOverlayReselect,
+		AfterSelect:            defaultAfterSelect,
+		ShowCopiedHistory:      true,
+		BlockSystemPrintScreen: true,
 	}
 	path, err := settingsPath()
 	if err != nil {
@@ -145,7 +161,7 @@ func loadSettings() AppSettings {
 		return s
 	}
 	if err := json.Unmarshal(data, &s); err != nil {
-		return AppSettings{Theme: "system"}
+		return normalizeSettings(AppSettings{Theme: "system", ShowCopiedHistory: true, BlockSystemPrintScreen: true})
 	}
 	return normalizeSettings(s)
 }
@@ -190,6 +206,8 @@ func (s *ScreenshotService) SaveSettings(next AppSettings) error {
 		return fmt.Errorf("ayarlar kaydedilemedi: %w", err)
 	}
 
+	applyPrintScreenOwnership(cur.BlockSystemPrintScreen)
+
 	if s.app != nil {
 		s.app.Event.Emit("app:settings-changed", map[string]any{
 			"settings": cur,
@@ -219,8 +237,9 @@ func (s *ScreenshotService) applyLoadSettings() {
 	settingsMu.Unlock()
 	cur := s.GetSettings()
 	s.applyStartupSetting(cur.StartWithWindows)
-	log.Printf("settings loaded: autoSave=%v theme=%s saveDir=%q afterSelect=%s",
-		cur.AutoSavePNG, cur.Theme, cur.SaveDir, cur.AfterSelect)
+	applyPrintScreenOwnership(cur.BlockSystemPrintScreen)
+	log.Printf("settings loaded: autoSave=%v theme=%s saveDir=%q afterSelect=%s printScreenOwned=%v",
+		cur.AutoSavePNG, cur.Theme, cur.SaveDir, cur.AfterSelect, cur.BlockSystemPrintScreen)
 }
 func (s *ScreenshotService) GetSaveDir() string {
 	return s.saveDir()

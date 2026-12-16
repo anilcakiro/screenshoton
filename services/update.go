@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	AppVersion = "1.0.3"
+	AppVersion = "1.0.4"
 	UpdateRepo = "anilcakiro/screenshoton"
 )
 

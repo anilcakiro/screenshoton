@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import i18n from "../i18n";
 import { Events } from "@wailsio/runtime";
-import { CalendarDays, Check, ChevronRight, Clipboard, Copy, Image as ImageIcon, ImageOff, LayoutGrid, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Clipboard, Copy, Image as ImageIcon, ImageOff, LayoutGrid, Pencil, Trash2 } from "lucide-react";
 import { useHistoryStore } from "@stores/history";
 import type { HistoryItem } from "@wails/wareon/services/models";
 
@@ -67,7 +68,7 @@ function HistoryCard({
                 animate ? "animate-in fade-in zoom-in-95 duration-500" : ""
             }`}
         >
-            <button onClick={onOpen} className="absolute inset-0 cursor-zoom-in">
+            <button onClick={onOpen} className="absolute inset-0 cursor-pointer">
                 {thumb ? (
                     <img
                         src={thumb}
@@ -104,6 +105,13 @@ function HistoryCard({
                     </div>
                     <div className="flex shrink-0 gap-1.5">
                         <button
+                            onClick={onOpen}
+                            title={t("home.editTooltip")}
+                            className="grid size-8 place-items-center rounded-xl bg-white/15 text-white backdrop-blur-md transition-all hover:bg-primary hover:scale-105 active:scale-95"
+                        >
+                            <Pencil className="size-4" />
+                        </button>
+                        <button
                             onClick={onCopy}
                             title={t("home.copyTooltip")}
                             className="grid size-8 place-items-center rounded-xl bg-white/15 text-white backdrop-blur-md transition-all hover:bg-primary hover:scale-105 active:scale-95"
@@ -126,9 +134,9 @@ function HistoryCard({
 
 export default function Home() {
     const { t } = useTranslation();
-    const { items, thumbs, loading, fetchHistory, copyItem, removeItem, clearAll, openImage } =
+    const navigate = useNavigate();
+    const { items, thumbs, loading, fetchHistory, copyItem, removeItem, clearAll } =
         useHistoryStore();
-    const [viewer, setViewer] = useState<{ url: string; item: HistoryItem } | null>(null);
     const [copied, setCopied] = useState<string | null>(null);
     const [confirmClear, setConfirmClear] = useState(false);
     const [viewMode, setViewMode] = useState<"dated" | "plain">("dated");
@@ -166,22 +174,8 @@ export default function Home() {
         }
     }, [items]);
 
-    useEffect(() => {
-        if (!viewer) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") setViewer(null);
-        };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [viewer]);
-
-    const open = async (item: HistoryItem) => {
-        try {
-            const url = await openImage(item.path);
-            setViewer({ url, item });
-        } catch (e) {
-            console.error("openImage failed:", e);
-        }
+    const open = (item: HistoryItem) => {
+        navigate(`/editor?path=${encodeURIComponent(item.path)}`);
     };
 
     const copy = async (path: string) => {
@@ -395,73 +389,6 @@ export default function Home() {
                                 {t("home.yesDelete")}
                             </button>
                         </div>
-                    </div>
-                </div>
-            )}
-
-            {viewer && (
-                <div
-                    className="fixed inset-0 z-50 flex flex-col bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
-                    onClick={() => setViewer(null)}
-                >
-                    <div
-                        className="flex items-center justify-between gap-3 px-5 py-3"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex min-w-0 items-center gap-3 text-white">
-                            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10">
-                                <KindBadge kind={viewer.item.kind} />
-                            </span>
-                            <div className="min-w-0 leading-tight">
-                                <p className="truncate text-xs font-medium tabular-nums">
-                                    {viewer.item.width}×{viewer.item.height}
-                                    <span className="mx-1.5 text-white/40">·</span>
-                                    {formatBytes(viewer.item.bytes)}
-                                </p>
-                                <p className="text-[10px] tabular-nums text-white/50">
-                                    {dayLabel(viewer.item.modifiedAt)} · {formatTime(viewer.item.modifiedAt)}
-                                </p>
-                            </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                                onClick={() => void copy(viewer.item.path)}
-                                title={t("home.copyTooltip")}
-                                className="grid size-9 place-items-center rounded-xl bg-white/10 text-white transition-all hover:bg-primary hover:scale-105 active:scale-95"
-                            >
-                                {copied === viewer.item.path ? (
-                                    <Check className="size-4" />
-                                ) : (
-                                    <Copy className="size-4" />
-                                )}
-                            </button>
-                            <button
-                                onClick={() => {
-                                    void removeItem(viewer.item.path);
-                                    setViewer(null);
-                                }}
-                                title={t("common.delete")}
-                                className="grid size-9 place-items-center rounded-xl bg-white/10 text-white transition-all hover:bg-red-500 hover:scale-105 active:scale-95"
-                            >
-                                <Trash2 className="size-4" />
-                            </button>
-                            <button
-                                onClick={() => setViewer(null)}
-                                title={t("home.closeEsc")}
-                                className="grid size-9 place-items-center rounded-xl bg-white/10 text-white transition-all hover:bg-white/20 hover:scale-105 active:scale-95"
-                            >
-                                <X className="size-4" />
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="flex min-h-0 flex-1 items-center justify-center p-6 pt-0">
-                        <img
-                            src={viewer.url}
-                            alt={viewer.item.name}
-                            className="max-h-[75vh] max-w-[85vw] rounded-xl object-contain shadow-2xl ring-1 ring-white/10 animate-in zoom-in-95 duration-200"
-                            onClick={(e) => e.stopPropagation()}
-                        />
                     </div>
                 </div>
             )}

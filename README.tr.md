@@ -56,6 +56,7 @@ Tek bir genel kısayol ile ekranın herhangi bir bölgesini yakalayın; kayıps�
 | Dil | Türkçe veya İngilizce — PC diline göre otomatik algılama |
 | Windows ile başlat | Oturum açılışında otomatik çalıştırma |
 | Overlay'i önceden hazırla | Açılıştan ~10 sn sonra overlay penceresini gizlice belleğe alır; ilk ekran görüntüsü neredeyse anında açılır.<br>• **Kapalı** (varsayılan): overlay ilk kullanımda oluşturulur, RAM harcamaz<br>• **Açık**: ~200 MB ek RAM karşılığında anında açılış |
+| PrintScreen tuşunu devral | Windows'un PrintScreen kısayolunu (Ekran Alıntısı Aracı) kapatır; tuş yalnızca ScreenshotOn'u açar (varsayılan: açık) |
 
 ---
 

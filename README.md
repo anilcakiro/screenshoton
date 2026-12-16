@@ -58,6 +58,7 @@ Capture any region of your screen with a single global hotkey; copy it to the cl
 | Language | Turkish or English — auto-detected from the PC locale |
 | Start with Windows | Run automatically at sign-in |
 | Preload overlay | Silently loads the overlay window into memory ~10s after startup; the first screenshot opens almost instantly.<br>• **Off** (default): the overlay is created on first use and consumes no RAM<br>• **On**: instant open in exchange for ~200 MB of additional RAM |
+| Take over PrintScreen | Disables the Windows Print Screen shortcut (Snipping Tool) so the key only starts ScreenshotOn (default: on) |
 
 ---
 

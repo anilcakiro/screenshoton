@@ -48,6 +48,8 @@
     "startWithWindowsDesc": "Bilgisayar açıldığında uygulama otomatik başlar",
     "prewarmOverlay": "Önceden hazırla",
     "prewarmOverlayDesc": "Açılıştan ~10 sn sonra overlay penceresini gizli olarak hazırlar; ilk ekran görüntüsü daha hızlı açılır (ekstra RAM kullanır)",
+    "printScreenTakeover": "PrintScreen tuşunu devral",
+    "printScreenTakeoverDesc": "Windows'un PrintScreen kısayolunu (Ekran Alıntısı Aracı) kapatır; tuş yalnızca ScreenshotOn'u açar",
     "updates": "Güncellemeler",
     "updateCheck": "Kontrol et",
     "updateChecking": "Kontrol ediliyor…",
@@ -75,6 +77,8 @@
     "copyClipboardDesc": "Seçimi kaydetmeden kopyalar",
     "saveFile": "Dosyaya kaydet",
     "saveFileDesc": "Seçimi kopyalamadan kaydeder",
+    "reselect": "Yeniden seç",
+    "reselectDesc": "Seçimi temizleyip yeni bir alan seçmenizi sağlar",
     "cancel": "İptal et",
     "cancelDesc": "Seçimi kapat",
     "changeAria": "{{title}} kısayolunu değiştir",
@@ -87,7 +91,9 @@
     "pressHint": "Basılı tut, bırakınca onay adımı gelir",
     "saveAnyway": "Yine de kaydet",
     "conflict": "Bu kombinasyon <1>{{label}}</1> için de tanımlı.",
-    "saveFailed": "Kısayol kaydedilemedi"
+    "saveFailed": "Kısayol kaydedilemedi",
+    "resetDefaults": "Varsayılana sıfırla",
+    "resetDone": "Varsayılana dönüldü"
   },
   "home": {
     "title": "Geçmiş",
@@ -107,6 +113,7 @@
     "clearAllTitle": "Tüm geçmiş silinsin mi?",
     "clearAllDesc": "{{count}} öğe kalıcı olarak silinecek. Bu işlem geri alınamaz.",
     "copyTooltip": "Panoya kopyala",
+    "editTooltip": "Düzenle",
     "closeEsc": "Kapat (ESC)",
     "kindClip": "Panoya kopyalandı",
     "kindFile": "PNG olarak kaydedildi"
@@ -120,7 +127,7 @@
     "download": "İndir",
     "downloadTitle": "Kırpılan Alanı PNG Olarak İndir",
     "reselect": "Yeniden Seç",
-    "reselectTitle": "Alanı Temizle ve Yeniden Seç",
+    "reselectTitle": "Alanı Temizle ve Yeniden Seç ({{key}})",
     "cancelTitle": "İptal Et ({{key}})",
     "copied": "Kırpma alanı panoya kopyalandı!",
     "copyFailed": "Panoya kopyalama başarısız oldu.",
@@ -133,5 +140,18 @@
     "undoDraw": "Çizimi geri al",
     "clearDraw": "Çizimleri temizle",
     "toolPin": "Numaralı pin"
+  },
+  "editor": {
+    "title": "Görseli düzenle",
+    "back": "Geçmişe dön",
+    "loading": "Görsel yükleniyor…",
+    "loadFailed": "Görsel yüklenemedi",
+    "notFound": "Görsel bulunamadı",
+    "saved": "Kaydedildi: {{file}}",
+    "saveFailed": "Kaydetme başarısız oldu",
+    "copied": "Düzenlenen görsel panoya kopyalandı",
+    "copyFailed": "Panoya kopyalama başarısız oldu",
+    "copyTitle": "Düzenlenen görseli panoya kopyala (Ctrl+C)",
+    "saveTitle": "Düzenlenen görseli PNG olarak kaydet (Ctrl+S)"
   }
 }

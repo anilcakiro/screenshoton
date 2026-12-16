@@ -48,6 +48,8 @@
     "startWithWindowsDesc": "Launch the app automatically when the PC starts",
     "prewarmOverlay": "Preload overlay",
     "prewarmOverlayDesc": "Prepare the overlay window in the background ~10s after startup so the first screenshot opens faster (uses extra RAM)",
+    "printScreenTakeover": "Take over the PrintScreen key",
+    "printScreenTakeoverDesc": "Disables the Windows Print Screen shortcut (Snipping Tool) so the key only starts ScreenshotOn",
     "updates": "Updates",
     "updateCheck": "Check",
     "updateChecking": "Checking…",
@@ -75,6 +77,8 @@
     "copyClipboardDesc": "Copies the selection without cropping",
     "saveFile": "Save to file",
     "saveFileDesc": "Saves the selection as PNG without copying",
+    "reselect": "Reselect",
+    "reselectDesc": "Clears the selection so you can pick a new area",
     "cancel": "Cancel",
     "cancelDesc": "Closes the selection and discards the image",
     "changeAria": "Change {{title}} shortcut",
@@ -87,7 +91,9 @@
     "pressHint": "Hold the combo — release to get the confirm step",
     "saveAnyway": "Save anyway",
     "conflict": "This combination is also assigned to <1>{{label}}</1>.",
-    "saveFailed": "Failed to save shortcut"
+    "saveFailed": "Failed to save shortcut",
+    "resetDefaults": "Reset to defaults",
+    "resetDone": "Defaults restored"
   },
   "home": {
     "title": "History",
@@ -107,6 +113,7 @@
     "clearAllTitle": "Delete all history?",
     "clearAllDesc": "This will permanently delete {{count}} item(s). This action cannot be undone.",
     "copyTooltip": "Copy to clipboard",
+    "editTooltip": "Edit",
     "closeEsc": "Close (ESC)",
     "kindClip": "Copied to clipboard",
     "kindFile": "Saved as PNG"
@@ -120,7 +127,7 @@
     "download": "Download",
     "downloadTitle": "Download cropped area as PNG",
     "reselect": "Reselect",
-    "reselectTitle": "Clear area and select again",
+    "reselectTitle": "Clear area and select again ({{key}})",
     "cancelTitle": "Cancel ({{key}})",
     "copied": "Snip copied to clipboard!",
     "copyFailed": "Failed to copy to clipboard.",
@@ -133,5 +140,18 @@
     "undoDraw": "Undo drawing",
     "clearDraw": "Clear drawings",
     "toolPin": "Numbered pin"
+  },
+  "editor": {
+    "title": "Edit image",
+    "back": "Back to history",
+    "loading": "Loading image…",
+    "loadFailed": "Could not load the image",
+    "notFound": "Image not found",
+    "saved": "Saved: {{file}}",
+    "saveFailed": "Save failed",
+    "copied": "Edited image copied to clipboard",
+    "copyFailed": "Failed to copy to clipboard",
+    "copyTitle": "Copy edited image to clipboard (Ctrl+C)",
+    "saveTitle": "Save edited image as PNG (Ctrl+S)"
   }
 }

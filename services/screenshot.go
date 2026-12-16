@@ -28,7 +28,7 @@ type ScreenshotService struct {
 	lastCapture     *image.RGBA
 	dataURLCache    atomic.Value
 	pngDataURLCache atomic.Value
-	everShown    atomic.Bool
+	everShown       atomic.Bool
 
 	overlayPaintPending atomic.Bool
 
@@ -38,6 +38,8 @@ type ScreenshotService struct {
 	showOnFreshPaint atomic.Bool
 
 	sessionSeq atomic.Uint64
+
+	overlayGuardSeq atomic.Uint64
 
 	pendingCloseHide atomic.Pointer[time.Timer]
 
@@ -269,6 +271,7 @@ func downloadsDir() (string, error) {
 }
 
 func (s *ScreenshotService) ServiceShutdown() {
+	s.stopOverlayGuard()
 	setTaskbarVisible(true)
 	s.stopAltTabBlocker()
 }
@@ -332,6 +335,10 @@ func (t *ScreenshotService) ServiceStartup(ctx context.Context, _ application.Se
 	})
 	go t.startGlobalHotkey()
 
+	// PrintScreen tuşu düşük seviye kanca ile yakalanır; kanca kurulmadan
+	// önce tetikleyiciyi bağla.
+	printScreenTrigger = t.TriggerCapture
+	overlayEscapeTrigger = t.CloseOverlay
 	go t.startAltTabBlocker()
 
 	go func() {
@@ -354,6 +361,34 @@ func (s *ScreenshotService) maybePrewarmOverlay() {
 	log.Printf("overlay prewarmed (hidden)")
 }
 
+// startOverlayGuard, overlay görünür olduğu sürece onu topmost bandının en
+// üstünde tutar ve Windows kabuğunun taskbar'ı geri göstermesini engeller.
+// Bildirim balonları veya kabuk yüzeyleri öne geçse bile overlay üstte kalır.
+func (s *ScreenshotService) startOverlayGuard() {
+	seq := s.overlayGuardSeq.Add(1)
+	go func() {
+		ticker := time.NewTicker(500 * time.Millisecond)
+		defer ticker.Stop()
+		for range ticker.C {
+			if s.overlayGuardSeq.Load() != seq {
+				return
+			}
+			win := s.overlayWin
+			if win == nil || !win.IsVisible() {
+				continue
+			}
+			setTaskbarVisible(false)
+			if hwnd := win.NativeWindow(); hwnd != nil {
+				keepOverlayOnTop(hwnd)
+			}
+		}
+	}()
+}
+
+func (s *ScreenshotService) stopOverlayGuard() {
+	s.overlayGuardSeq.Add(1)
+}
+
 func (s *ScreenshotService) showOverlayNow(seq uint64) {
 	if s.overlayWin == nil {
 		return
@@ -363,6 +398,22 @@ func (s *ScreenshotService) showOverlayNow(seq uint64) {
 	s.overlayWin.Show()
 	s.overlayWin.Focus()
 	s.everShown.Store(true)
+	setTaskbarVisible(false)
+	s.startOverlayGuard()
+
+	// Show/Focus, Windows ön plan kilidi nedeniyle klavye odağını overlay'e
+	// taşıyamayabilir (ESC gibi tuşlar o zaman webview'e ulaşmaz). Kısa bir
+	// gecikmeyle ön planı tekrar zorla ve odağı webview'e ver.
+	if hwnd := s.overlayWin.NativeWindow(); hwnd != nil {
+		win := s.overlayWin
+		time.AfterFunc(60*time.Millisecond, func() {
+			if s.overlayWin != win || !win.IsVisible() {
+				return
+			}
+			forceForeground(hwnd)
+			win.Focus()
+		})
+	}
 
 	s.overlayPaintPending.Store(true)
 	subsequent := s.overlayBeenShown.Swap(true)
@@ -484,6 +535,7 @@ func (s *ScreenshotService) CloseOverlay() {
 		return
 	}
 
+	s.stopOverlayGuard()
 	altTabActive.Store(false)
 	altPhysicallyHeld.Store(false)
 

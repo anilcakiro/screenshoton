@@ -25,11 +25,11 @@ export default function App() {
                     />
                     <button
                         onClick={() => void Window.Hide()}
-                        className="grid size-8 place-items-center rounded-lg bg-transparent text-foreground/50 transition-all duration-300 hover:bg-minus-button/80 hover:text-foreground active:scale-95"
+                        className="win-btn win-btn--min"
                     >
                         <Minus className="size-4.5" />
                     </button>
-                    <button onClick={() => void Application.Quit()} className="grid size-8 place-items-center rounded-lg bg-transparent text-foreground/50 transition-all duration-300 hover:bg-close-button/80 hover:text-dl active:scale-95">
+                    <button onClick={() => void Application.Quit()} className="win-btn win-btn--close">
                         <X className="size-4.5" />
                     </button>
                 </header>

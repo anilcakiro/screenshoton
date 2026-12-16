@@ -5,6 +5,7 @@ import { Events } from "@wailsio/runtime";
 import { Copy, X, Download, RotateCcw, Move, Crop, Pencil, ArrowUpRight, Square, Circle, Undo2, Eraser, ListOrdered } from "lucide-react";
 import { CloseOverlay, ExtractRegion, ExtractRegionToFile, GetLastCaptureDataURL, GetLastCapturePNG, GetSettings, CopyAnnotatedPNG, SaveAnnotatedPNG } from "@wails/wareon/services/screenshotservice";
 import { normalizeRect, clampRectToViewport, calculateResizedRect, ResizeHandleType, RectBox } from "../utils/canvasMath";
+import { Annotation, DrawTool, DRAW_COLORS, TOOL_SIZE, AnnotationSvg, StrokesLayer, drawAnnotation, drawAnnotationBadge } from "../utils/annotations";
 
 const MIN_SELECTION = 20;
 
@@ -12,9 +13,10 @@ interface OverlayKeys {
     copy: string;
     save: string;
     cancel: string;
+    reselect: string;
 }
 
-const DEFAULT_KEYS: OverlayKeys = { copy: "Ctrl+C", save: "Ctrl+S", cancel: "Escape" };
+const DEFAULT_KEYS: OverlayKeys = { copy: "Ctrl+C", save: "Ctrl+S", cancel: "Escape", reselect: "Ctrl+R" };
 
 const KEY_ALIAS: Record<string, string> = {
     prtsc: "printscreen", esc: "escape", return: "enter",
@@ -45,156 +47,6 @@ function comboMatches(e: KeyboardEvent, combo: string): boolean {
 interface ToastConfig {
     message: string;
     duration: number;
-}
-
-type DrawTool = "pen" | "arrow" | "rect" | "ellipse" | "pin";
-
-interface Pt {
-    x: number;
-    y: number;
-}
-
-interface Annotation {
-    id: number;
-    tool: DrawTool;
-    color: string;
-    size: number;
-    points: Pt[];
-    num?: number;
-}
-
-const DRAW_COLORS = ["#ffd60a", "#ffffff", "#000000", "#ff4f00", "#ff453a", "#0a84ff", "#30d158"];
-const TOOL_SIZE: Record<DrawTool, number> = { pen: 3, arrow: 3, rect: 3, ellipse: 3, pin: 10 };
-
-function arrowHeadPoints(x1: number, y1: number, x2: number, y2: number, size: number): string {
-    const ang = Math.atan2(y2 - y1, x2 - x1);
-    const len = Math.max(10, size * 4);
-    const dx = Math.cos(ang), dy = Math.sin(ang);
-    const nx = -dy, ny = dx;
-    const wing = len * 0.45;
-    return `${x2},${y2} ${x2 - dx * len + nx * wing},${y2 - dy * len + ny * wing} ${x2 - dx * len - nx * wing},${y2 - dy * len - ny * wing}`;
-}
-
-function badgeRadius(a: Annotation): number {
-    return Math.min(14, Math.max(8, a.size * 1.8));
-}
-
-function AnnotationBadgeSvg({ a, index }: { a: Annotation; index: number }) {
-    const p = a.points[0];
-    if (!p) return null;
-    const r = badgeRadius(a);
-    return (
-        <g>
-            <circle cx={p.x} cy={p.y} r={r} fill="#141418" stroke={a.color} strokeWidth={1.5} />
-            <text x={p.x} y={p.y} fill="#ffffff" fontSize={r * 1.15} fontFamily="monospace" fontWeight="bold" textAnchor="middle" dominantBaseline="central">
-                {a.num ?? index}
-            </text>
-        </g>
-    );
-}
-
-const AnnotationSvg = React.memo(function AnnotationSvg({ a, index }: { a: Annotation; index: number }) {
-    const strokeProps = {
-        stroke: a.color,
-        strokeWidth: a.size,
-        fill: "none",
-        strokeLinecap: "round" as const,
-        strokeLinejoin: "round" as const,
-    };
-    switch (a.tool) {
-        case "pen":
-            return <polyline points={a.points.map((p) => `${p.x},${p.y}`).join(" ")} {...strokeProps} />;
-        case "arrow": {
-            const [p0, p1] = a.points;
-            if (!p1) return null;
-            return (
-                <g {...strokeProps}>
-                    <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} />
-                    <polygon points={arrowHeadPoints(p0.x, p0.y, p1.x, p1.y, a.size)} fill={a.color} stroke="none" />
-                </g>
-            );
-        }
-        case "rect": {
-            const [p0, p1] = a.points;
-            if (!p1) return null;
-            return <rect x={Math.min(p0.x, p1.x)} y={Math.min(p0.y, p1.y)} width={Math.abs(p1.x - p0.x)} height={Math.abs(p1.y - p0.y)} {...strokeProps} />;
-        }
-        case "ellipse": {
-            const [p0, p1] = a.points;
-            if (!p1) return null;
-            return <ellipse cx={(p0.x + p1.x) / 2} cy={(p0.y + p1.y) / 2} rx={Math.abs(p1.x - p0.x) / 2} ry={Math.abs(p1.y - p0.y) / 2} {...strokeProps} />;
-        }
-        case "pin":
-            return <AnnotationBadgeSvg a={a} index={index} />;
-    }
-});
-
-function drawAnnotationBadge(ctx: CanvasRenderingContext2D, a: Annotation, index: number) {
-    const p = a.points[0];
-    if (!p) return;
-    const r = badgeRadius(a);
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = "#141418";
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = a.color;
-    ctx.stroke();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `bold ${r * 1.15}px monospace`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(a.num ?? index), p.x, p.y + r * 0.08);
-}
-
-function drawAnnotation(ctx: CanvasRenderingContext2D, a: Annotation) {
-    ctx.strokeStyle = a.color;
-    ctx.fillStyle = a.color;
-    ctx.lineWidth = a.size;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    switch (a.tool) {
-        case "pen":
-            if (a.points.length < 2) return;
-            ctx.beginPath();
-            ctx.moveTo(a.points[0].x, a.points[0].y);
-            for (let i = 1; i < a.points.length; i++) ctx.lineTo(a.points[i].x, a.points[i].y);
-            ctx.stroke();
-            return;
-        case "arrow": {
-            const [p0, p1] = a.points;
-            if (!p1) return;
-            ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y);
-            ctx.lineTo(p1.x, p1.y);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.fillStyle = a.color;
-            const hp = arrowHeadPoints(p0.x, p0.y, p1.x, p1.y, a.size).split(" ").map((s) => s.split(",").map(Number));
-            ctx.moveTo(hp[0][0], hp[0][1]);
-            ctx.lineTo(hp[1][0], hp[1][1]);
-            ctx.lineTo(hp[2][0], hp[2][1]);
-            ctx.closePath();
-            ctx.fill();
-            return;
-        }
-        case "rect": {
-            const [p0, p1] = a.points;
-            if (!p1) return;
-            ctx.strokeRect(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y));
-            return;
-        }
-        case "ellipse": {
-            const [p0, p1] = a.points;
-            if (!p1) return;
-            ctx.beginPath();
-            ctx.ellipse((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, Math.abs(p1.x - p0.x) / 2, Math.abs(p1.y - p0.y) / 2, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            return;
-        }
-        case "pin":
-            return;
-    }
 }
 
 interface ChromeBodyProps {
@@ -307,7 +159,7 @@ const ChromeBody = React.memo(function ChromeBody({
             <button
                 onClick={onReselect}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/8 text-neutral-400 hover:text-neutral-200 text-xs font-medium transition-all cursor-pointer"
-                title={t("overlay.reselectTitle")}
+                title={t("overlay.reselectTitle", { key: keys.reselect })}
             >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{t("overlay.reselect")}</span>
@@ -451,9 +303,21 @@ const SelectionChrome = React.memo(function SelectionChrome({
 const MousePosBadge = React.memo(function MousePosBadge({ t }: { t: TFunction }) {
     const [pos, setPos] = useState({ x: 0, y: 0 });
     useEffect(() => {
-        const onMove = (e: MouseEvent) => setPos({ x: e.clientX, y: e.clientY });
+        let raf = 0;
+        let latest = { x: 0, y: 0 };
+        const onMove = (e: MouseEvent) => {
+            latest = { x: e.clientX, y: e.clientY };
+            if (raf) return;
+            raf = window.requestAnimationFrame(() => {
+                raf = 0;
+                setPos(latest);
+            });
+        };
         window.addEventListener("mousemove", onMove, { passive: true });
-        return () => window.removeEventListener("mousemove", onMove);
+        return () => {
+            window.removeEventListener("mousemove", onMove);
+            if (raf) window.cancelAnimationFrame(raf);
+        };
     }, []);
     return (
         <div
@@ -497,8 +361,14 @@ export default function Overlay() {
     const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
     const [strokes, setStrokes] = useState<Annotation[]>([]);
     const [currentStroke, setCurrentStroke] = useState<Annotation | null>(null);
+    const currentStrokeRef = useRef<Annotation | null>(null);
     const strokeId = useRef(0);
     const strokesRef = useRef<Annotation[]>([]);
+
+    const setStroke = useCallback((a: Annotation | null) => {
+        currentStrokeRef.current = a;
+        setCurrentStroke(a);
+    }, []);
 
     useEffect(() => {
         strokesRef.current = strokes;
@@ -508,6 +378,11 @@ export default function Overlay() {
     useEffect(() => {
         selectedRectRef.current = selectedRect;
     }, [selectedRect]);
+
+    const latestPos = useRef({ x: 0, y: 0 });
+    const rafPending = useRef(false);
+    const rafId = useRef<number | null>(null);
+    const pendingPositions = useRef<{ x: number; y: number }[]>([]);
 
     const readySent = useRef(false);
     const toastTimer = useRef<number | null>(null);
@@ -522,6 +397,13 @@ export default function Overlay() {
     }, []);
 
     const resetTransientState = useCallback(() => {
+        if (rafId.current !== null) {
+            window.cancelAnimationFrame(rafId.current);
+            rafId.current = null;
+        }
+        rafPending.current = false;
+        pendingPositions.current = [];
+        selectedRectRef.current = null;
         setSelectedRect(null);
         setStartPos(null);
         setIsDrawing(false);
@@ -531,8 +413,8 @@ export default function Overlay() {
         setToast(null);
         setTool(null);
         setStrokes([]);
-        setCurrentStroke(null);
-    }, []);
+        setStroke(null);
+    }, [setStroke]);
 
     const closeOverlay = useCallback(async () => {
         resetTransientState();
@@ -580,6 +462,7 @@ export default function Overlay() {
                         copy: s.overlayCopy || DEFAULT_KEYS.copy,
                         save: s.overlaySave || DEFAULT_KEYS.save,
                         cancel: s.overlayCancel || DEFAULT_KEYS.cancel,
+                        reselect: s.overlayReselect || DEFAULT_KEYS.reselect,
                     });
                     setAfterSelect(s.afterSelect || "manual");
                 }
@@ -592,6 +475,7 @@ export default function Overlay() {
                     copy: st.overlayCopy || DEFAULT_KEYS.copy,
                     save: st.overlaySave || DEFAULT_KEYS.save,
                     cancel: st.overlayCancel || DEFAULT_KEYS.cancel,
+                    reselect: st.overlayReselect || DEFAULT_KEYS.reselect,
                 });
                 setAfterSelect(st.afterSelect || "manual");
             }
@@ -606,27 +490,6 @@ export default function Overlay() {
             body.style.background = prevBodyBg;
         };
     }, [loadBackground, clearOverlay]);
-
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (comboMatches(e, keys.cancel)) {
-                closeOverlay();
-                return;
-            }
-            if (selectedRect && comboMatches(e, keys.copy)) {
-                e.preventDefault();
-                copyToClipboard(selectedRect);
-                closeOverlay();
-                return;
-            }
-            if (selectedRect && comboMatches(e, keys.save)) {
-                e.preventDefault();
-                void downloadCropped(selectedRect);
-            }
-        };
-        window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [selectedRect, closeOverlay, keys]);
 
     const renderAnnotatedPNG = useCallback(async (rect: RectBox): Promise<string | null> => {
         const current = strokesRef.current;
@@ -687,6 +550,7 @@ export default function Overlay() {
 
     const handleMouseDown = (e: React.MouseEvent) => {
         if (activeHandle || !bgReady) return;
+        latestPos.current = { x: e.clientX, y: e.clientY };
 
         if (selectedRect && tool) {
             const rx = e.clientX - selectedRect.x;
@@ -708,7 +572,7 @@ export default function Overlay() {
                 ]);
                 return;
             }
-            setCurrentStroke({
+            setStroke({
                 id: ++strokeId.current,
                 tool,
                 color: drawColor,
@@ -720,29 +584,36 @@ export default function Overlay() {
 
         setIsDrawing(true);
         setStartPos({ x: e.clientX, y: e.clientY });
+        selectedRectRef.current = null;
         setSelectedRect(null);
         setStrokes([]);
     };
 
-    const latestPos = useRef({ x: 0, y: 0 });
-    const rafPending = useRef(false);
-    const rafId = useRef<number | null>(null);
+    const relPoint = (rect: RectBox, pos: { x: number; y: number }) => ({
+        x: Math.max(0, Math.min(pos.x - rect.x, rect.width)),
+        y: Math.max(0, Math.min(pos.y - rect.y, rect.height)),
+    });
 
-    const applyPointer = (pos: { x: number; y: number }) => {
-        if (currentStroke && selectedRect) {
-            const rel = {
-                x: Math.max(0, Math.min(pos.x - selectedRect.x, selectedRect.width)),
-                y: Math.max(0, Math.min(pos.y - selectedRect.y, selectedRect.height)),
-            };
-            setCurrentStroke((cs) => {
-                if (!cs) return cs;
-                if (cs.tool === "pen") {
-                    const last = cs.points[cs.points.length - 1];
-                    if (last && Math.hypot(rel.x - last.x, rel.y - last.y) < 1.5) return cs;
-                    return { ...cs, points: [...cs.points, rel] };
+    const applyPointerBatch = (positions: { x: number; y: number }[]) => {
+        if (positions.length === 0) return;
+        const last = positions[positions.length - 1];
+        const cs = currentStrokeRef.current;
+        const rect = selectedRectRef.current;
+
+        if (cs && rect) {
+            if (cs.tool === "pen") {
+                let points = cs.points;
+                for (const pos of positions) {
+                    const rel = relPoint(rect, pos);
+                    const prev = points[points.length - 1];
+                    if (prev && Math.hypot(rel.x - prev.x, rel.y - prev.y) < 1.2) continue;
+                    if (points === cs.points) points = [...points];
+                    points.push(rel);
                 }
-                return { ...cs, points: [cs.points[0], rel] };
-            });
+                if (points !== cs.points) setStroke({ ...cs, points });
+            } else {
+                setStroke({ ...cs, points: [cs.points[0], relPoint(rect, last)] });
+            }
             return;
         }
 
@@ -752,28 +623,44 @@ export default function Overlay() {
         if (!resizing && !drawing && selectedRect) return;
 
         if (resizing) {
-            const dx = pos.x - dragStartPoint!.x;
-            const dy = pos.y - dragStartPoint!.y;
+            const dx = last.x - dragStartPoint!.x;
+            const dy = last.y - dragStartPoint!.y;
             const updated = clampRectToViewport(calculateResizedRect(rectBeforeDrag!, activeHandle!, dx, dy, MIN_SELECTION));
+            selectedRectRef.current = updated;
             setSelectedRect(updated);
             return;
         }
 
         if (drawing && startPos) {
-            const rect = clampRectToViewport(normalizeRect(startPos.x, startPos.y, pos.x, pos.y));
-            setSelectedRect(rect);
+            const nextRect = clampRectToViewport(normalizeRect(startPos.x, startPos.y, last.x, last.y));
+            selectedRectRef.current = nextRect;
+            setSelectedRect(nextRect);
         }
     };
 
     const handleMouseMove = (e: React.MouseEvent) => {
-        latestPos.current = { x: e.clientX, y: e.clientY };
-        if (!isDrawing && !activeHandle && !currentStroke) return;
+        const pos = { x: e.clientX, y: e.clientY };
+        latestPos.current = pos;
+        if (!isDrawing && !activeHandle && !currentStrokeRef.current) return;
+
+        // Kare başına yalnızca son noktayı değil, aradaki tüm noktaları topla;
+        // hızlı çizimlerde kalem ve şekiller kopuk/jagged görünmesin.
+        const native = e.nativeEvent as MouseEvent & { getCoalescedEvents?: () => MouseEvent[] };
+        const coalesced = native.getCoalescedEvents?.() ?? [];
+        if (coalesced.length > 1) {
+            for (const ev of coalesced) pendingPositions.current.push({ x: ev.clientX, y: ev.clientY });
+        } else {
+            pendingPositions.current.push(pos);
+        }
+
         if (rafPending.current) return;
         rafPending.current = true;
         rafId.current = window.requestAnimationFrame(() => {
             rafPending.current = false;
             rafId.current = null;
-            applyPointer(latestPos.current);
+            const batch = pendingPositions.current;
+            pendingPositions.current = [];
+            applyPointerBatch(batch);
         });
     };
 
@@ -785,16 +672,21 @@ export default function Overlay() {
         }
         const upPos = latestPos.current;
 
-        if (currentStroke && selectedRect) {
-            const cs = currentStroke;
-            const rel = {
-                x: Math.max(0, Math.min(upPos.x - selectedRect.x, selectedRect.width)),
-                y: Math.max(0, Math.min(upPos.y - selectedRect.y, selectedRect.height)),
-            };
+        if (pendingPositions.current.length) {
+            const batch = pendingPositions.current;
+            pendingPositions.current = [];
+            applyPointerBatch(batch);
+        }
+
+        const cs = currentStrokeRef.current;
+        const rect = selectedRectRef.current;
+        if (cs && rect) {
+            const rel = relPoint(rect, upPos);
             let points = cs.points;
             if (cs.tool === "pen") {
-                points = [...points, rel];
-            } else if (points.length >= 2) {
+                const prev = points[points.length - 1];
+                if (!prev || Math.hypot(rel.x - prev.x, rel.y - prev.y) >= 0.8) points = [...points, rel];
+            } else {
                 points = [points[0], rel];
             }
             const valid =
@@ -804,7 +696,7 @@ export default function Overlay() {
             if (valid) {
                 setStrokes((prev) => [...prev, { ...cs, points }]);
             }
-            setCurrentStroke(null);
+            setStroke(null);
             return;
         }
 
@@ -816,18 +708,20 @@ export default function Overlay() {
         }
 
         if (isDrawing && startPos) {
-            const rect = clampRectToViewport(normalizeRect(startPos.x, startPos.y, upPos.x, upPos.y));
-            if (rect.width > MIN_SELECTION && rect.height > MIN_SELECTION) {
+            const rectNow = clampRectToViewport(normalizeRect(startPos.x, startPos.y, upPos.x, upPos.y));
+            if (rectNow.width > MIN_SELECTION && rectNow.height > MIN_SELECTION) {
                 if (afterSelect === "copy") {
-                    void copyToClipboard(rect);
+                    void copyToClipboard(rectNow);
                     void closeOverlay();
                 } else if (afterSelect === "save") {
-                    void downloadCropped(rect);
+                    void downloadCropped(rectNow);
                     void closeOverlay();
                 } else {
-                    setSelectedRect(rect);
+                    selectedRectRef.current = rectNow;
+                    setSelectedRect(rectNow);
                 }
             } else {
+                selectedRectRef.current = null;
                 setSelectedRect(null);
             }
         }
@@ -844,15 +738,46 @@ export default function Overlay() {
         setRectBeforeDrag({ ...selectedRect });
     };
 
-    const resetSelection = useCallback((e: React.MouseEvent) => {
-        e.stopPropagation();
+    const clearSelection = useCallback(() => {
+        selectedRectRef.current = null;
         setSelectedRect(null);
         setStartPos(null);
         setIsDrawing(false);
         setStrokes([]);
         setTool(null);
-        setCurrentStroke(null);
-    }, []);
+        setStroke(null);
+    }, [setStroke]);
+
+    const resetSelection = useCallback((e: React.MouseEvent) => {
+        e.stopPropagation();
+        clearSelection();
+    }, [clearSelection]);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (comboMatches(e, keys.cancel)) {
+                closeOverlay();
+                return;
+            }
+            if (selectedRect && comboMatches(e, keys.reselect)) {
+                e.preventDefault();
+                clearSelection();
+                return;
+            }
+            if (selectedRect && comboMatches(e, keys.copy)) {
+                e.preventDefault();
+                copyToClipboard(selectedRect);
+                closeOverlay();
+                return;
+            }
+            if (selectedRect && comboMatches(e, keys.save)) {
+                e.preventDefault();
+                void downloadCropped(selectedRect);
+            }
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [selectedRect, closeOverlay, keys, clearSelection, copyToClipboard, downloadCropped]);
 
     const handleToolSelect = useCallback((id: DrawTool) => {
         setTool((cur) => (cur === id ? null : id));
@@ -860,13 +785,13 @@ export default function Overlay() {
 
     const handleUndo = useCallback(() => {
         setStrokes((prev) => prev.slice(0, -1));
-        setCurrentStroke(null);
-    }, []);
+        setStroke(null);
+    }, [setStroke]);
 
     const handleClear = useCallback(() => {
         setStrokes([]);
-        setCurrentStroke(null);
-    }, []);
+        setStroke(null);
+    }, [setStroke]);
 
     const handleCopyBtn = useCallback(() => {
         const r = selectedRectRef.current;
@@ -962,9 +887,7 @@ export default function Overlay() {
                     />
 
                     <svg className="absolute inset-0 pointer-events-none z-30 overflow-hidden" width={selectedRect.width} height={selectedRect.height}>
-                        {strokes.map((a, i) => (
-                            <AnnotationSvg key={a.id} a={a} index={i + 1} />
-                        ))}
+                        <StrokesLayer strokes={strokes} />
                         {currentStroke && <AnnotationSvg a={currentStroke} index={strokes.length + 1} />}
                     </svg>
 

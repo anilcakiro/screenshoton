@@ -25,6 +25,17 @@ const (
 var altTabActive atomic.Bool
 var altPhysicallyHeld atomic.Bool
 
+// overlayEscapeTrigger, ServiceStartup içinde CloseOverlay'e bağlanır. Overlay
+// görünürken ESC tuşu WebView'in klavye odağından bağımsız olarak çalışsın diye
+// düşük seviye kancadan çağrılır.
+var overlayEscapeTrigger func()
+
+func requestOverlayClose() {
+	if overlayEscapeTrigger != nil {
+		go overlayEscapeTrigger()
+	}
+}
+
 var (
 	altTabHookHandle atomic.Uintptr
 	altTabThreadID   atomic.Uint32
@@ -56,23 +67,40 @@ type altMsg struct {
 }
 
 func altLowLevelHook(nCode int32, wParam uintptr, lParam uintptr) uintptr {
-	if nCode == altHCAction && altTabActive.Load() {
+	if nCode == altHCAction {
 		k := (*altKBD)(unsafe.Pointer(lParam))
-		isKeyUp := k.flags&altLLKHFUp != 0
 
-		if k.vkCode == altVKMenu {
-			if isKeyUp {
-				altPhysicallyHeld.Store(false)
-			} else {
-				altPhysicallyHeld.Store(true)
+		// PrintScreen tuşu için ayrı bir kanca kurmak yerine aynı kancayı
+		// kullanıyoruz (bkz. printscreen.go).
+		if handlePrintScreenKey(k) {
+			return 1
+		}
+
+		if altTabActive.Load() {
+			isKeyUp := k.flags&altLLKHFUp != 0
+
+			// Overlay açıkken ESC her durumda kapatır. WebView henüz klavye
+			// odağını almadıysa JS keydown olayı gelmiyordu; bu yüzden tuşu
+			// burada yakalayıp Windows'a iletmiyoruz.
+			if k.vkCode == altVKEscape && !isKeyUp {
+				requestOverlayClose()
+				return 1
 			}
-			return 1
-		}
-		if k.vkCode == altVKLWin || k.vkCode == altVKRWin {
-			return 1
-		}
-		if (k.vkCode == altVKTab || k.vkCode == altVKEscape) && altPhysicallyHeld.Load() {
-			return 1
+
+			if k.vkCode == altVKMenu {
+				if isKeyUp {
+					altPhysicallyHeld.Store(false)
+				} else {
+					altPhysicallyHeld.Store(true)
+				}
+				return 1
+			}
+			if k.vkCode == altVKLWin || k.vkCode == altVKRWin {
+				return 1
+			}
+			if (k.vkCode == altVKTab || k.vkCode == altVKEscape) && altPhysicallyHeld.Load() {
+				return 1
+			}
 		}
 	}
 	next, _, _ := procCallNextHookEx.Call(0, uintptr(nCode), wParam, lParam)
