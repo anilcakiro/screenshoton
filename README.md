@@ -1,8 +1,5 @@
-<<<<<<< HEAD
-https://github.com/user-attachments/assets/786a94a4-5b5e-4c4d-bfc2-7d341b138c13
-=======
+
 https://github.com/user-attachments/assets/a8d1773d-b8c8-4ce5-b9aa-d1857ea85ead
->>>>>>> d7b3cd1d4fa2185bb2836c12b4ad5d7798f624d5
 
 # ScreenshotOn
 
