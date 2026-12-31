@@ -14,8 +14,7 @@ import {
     SearchX,
     X,
 } from "lucide-react";
-import { GetSettings, SaveSettings } from "@wails/wareon/services/screenshotservice";
-import type { AppSettings } from "@wails/wareon/services/models";
+import { getSettings, saveSettings, type AppSettings } from "../lib/backend";
 
 type EditableField = "hotkey" | "overlayCopy" | "overlaySave" | "overlayCancel" | "overlayReselect";
 type KbdSize = "sm" | "md" | "lg";
@@ -355,7 +354,7 @@ export default function KeyboardShortcuts() {
     const searchRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-        void GetSettings()
+        void getSettings()
             .then((s) => s && setSettings(s))
             .catch(() => {});
     }, []);
@@ -365,7 +364,7 @@ export default function KeyboardShortcuts() {
         setError(null);
         try {
             const next = { ...settings, ...DEFAULT_COMBOS };
-            await SaveSettings(next);
+            await saveSettings(next);
             setSettings(next);
             setRecording(null);
             setPendingCombo("");
@@ -384,7 +383,7 @@ export default function KeyboardShortcuts() {
         if (!settings) return;
         try {
             const next = { ...settings, [field]: combo };
-            await SaveSettings(next);
+            await saveSettings(next);
             setSettings(next);
             setRecording(null);
             setError(null);

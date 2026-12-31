@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, FolderOpen, History, MousePointerClick, RotateCcw, Save } from "lucide-react";
-import { Dialogs } from "@wailsio/runtime";
-import { GetSaveDir, GetSettings, SaveSettings } from "@wails/wareon/services/screenshotservice";
-import type { AppSettings } from "@wails/wareon/services/models";
+import { getSaveDir, getSettings, pickSaveDir, saveSettings, type AppSettings } from "../lib/backend";
 import { cn } from "cn";
 
 type AfterSelect = "manual" | "copy" | "save";
@@ -22,13 +20,13 @@ export default function Selection() {
     const [error, setError] = useState<string | null>(null);
 
     const refreshDir = () => {
-        void GetSaveDir()
+        void getSaveDir()
             .then((d) => d && setResolvedDir(d))
             .catch(() => { });
     };
 
     useEffect(() => {
-        void GetSettings()
+        void getSettings()
             .then((s) => s && setSettings(s))
             .catch(() => { });
         refreshDir();
@@ -38,7 +36,7 @@ export default function Selection() {
         if (!settings) return;
         const next = { ...settings, ...patch };
         try {
-            await SaveSettings(next);
+            await saveSettings(next);
             setSettings(next);
             if ("saveDir" in patch) refreshDir();
             setError(null);
@@ -203,12 +201,7 @@ export default function Selection() {
                                     type="button"
                                     onClick={async () => {
                                         try {
-                                            const dir = await Dialogs.OpenFile({
-                                                CanChooseDirectories: true,
-                                                CanChooseFiles: false,
-                                                Title: t("settings.saveDirPick"),
-                                            });
-                                            const picked = Array.isArray(dir) ? dir[0] : dir;
+                                            const picked = await pickSaveDir();
                                             if (picked) void persist({ saveDir: picked }, "saveDir");
                                         } catch { }
                                     }}

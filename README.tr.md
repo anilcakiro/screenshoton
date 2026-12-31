@@ -6,18 +6,20 @@ Windows için hafif, hızlı ve bir ekran görüntüsü aracı.
 
 Tek bir genel kısayol ile ekranın herhangi bir bölgesini yakalayın; kayıpsız PNG olarak panoya kopyalayın veya kaydedin, isteğe bağlı olarak çizim araçlarıyla işaretleyin.
 
-[🇬🇧 English](README.md)
+[🇬🇧 English](README.md) · [Gizlilik Politikası](PRIVACY.md)
 
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
-![Go](https://img.shields.io/badge/Go-1.26-00ADD8)
-![Wails](https://img.shields.io/badge/Wails-v3-1E90FF)
-![React](https://img.shields.io/badge/React-19-61DAFB)
+![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
 
 ## Yetenekler
 
 ### Yakalama
+- Windows Graphics Capture ile hızlı tam ekran yakalama, GDI yedeğiyle
 - Tam ekran overlay üzerinde serbest biçimli bölge seçimi
 - Canlı boyut göstergesi ve 8 yönlü yeniden boyutlandırma
 - DPI ölçeklemesi yüksek ortamlarda tutarlı davranış
@@ -27,20 +29,22 @@ Tek bir genel kısayol ile ekranın herhangi bir bölgesini yakalayın; kayıps�
 - Beş araç: kalem, ok, dikdörtgen, elips ve otomatik numaralı pin
 - Yedi renk, geri alma ve toplu temizleme
 - Anotasyonlar seçim bölgesiyle birlikte panoya veya dosyaya aktarılır
+- Geçmişteki görüntüleri düzenleyicide yeniden açma
 
 ### Geçmiş
 - Yakalamalar otomatik olarak geçmişe eklenir
 - Küçük resim görünümü, tarih bazlı gruplama ve lightbox önizleme
-- Tek tek veya toplu silme, geçmişten yeniden kopyalama
+- Tek tek veya toplu silme, geçmişten yeniden kopyalama veya düzenleme
 
 ### Paylaşım
 - Tek tıkla panoya kopyalama veya PNG olarak kaydetme
 - Seçim sonrası davranış otomatik tetiklenebilir
 
 ### Platform
-- Windows ile otomatik başlatma
-- Sistem tepsisi entegrasyonu
-- Uygulama içinden doğrulamalı güncelleme
+- Genel kısayol (varsayılan `PrintScreen`)
+- Windows ile otomatik başlatma ve sistem tepsisi
+- İmzalı checksum'larla doğrulanan uygulama içi güncelleme
+- Türkçe ve İngilizce arayüz; açık, koyu ve sistem temaları
 
 ---
 
@@ -49,13 +53,15 @@ Tek bir genel kısayol ile ekranın herhangi bir bölgesini yakalayın; kayıps�
 | Ayar | Açıklama |
 |---|---|
 | Genel kısayol | Varsayılan `PrintScreen` — overlay'i açar; tüm kısayollar yeniden atanabilir |
-| Overlay kısayolları | Kopyala, kaydet ve iptal tuşları özelleştirilebilir |
-| Seçim sonrası davranış | Manuel, otomatik kopyala veya otomatik kaydet |
+| Overlay kısayolları | Kopyala, kaydet, yeniden seç ve iptal tuşları özelleştirilebilir |
+| Seçim sonrası davranış | Manuel, Kopyala veya Kaydet |
+| Kopyalananları geçmişe ekle | Panoya kopyalanan görüntüleri geçmiş galerisinde göster; kapalıyken yalnızca kaydedilen dosyalar listelenir |
 | Kayıt klasörü | Yerel dizin seçici ile değiştirilebilir (varsayılan: `Pictures\ScreenshotOn`) |
+| Otomatik Kaydet | Kopyalanan resimler ayrıca kayıt klasörüne yazılır |
 | Tema | Açık, koyu veya Windows sistem temasını takip etme |
 | Dil | Türkçe veya İngilizce — PC diline göre otomatik algılama |
 | Windows ile başlat | Oturum açılışında otomatik çalıştırma |
-| Overlay'i önceden hazırla | Açılıştan ~10 sn sonra overlay penceresini gizlice belleğe alır; ilk ekran görüntüsü neredeyse anında açılır.<br>• **Kapalı** (varsayılan): overlay ilk kullanımda oluşturulur, RAM harcamaz<br>• **Açık**: ~200 MB ek RAM karşılığında anında açılış |
+| Overlay'i önceden hazırla | Açılıştan ~10 sn sonra overlay penceresini gizlice belleğe alır; ilk ekran görüntüsü neredeyse anında açılır.<br>• **Kapalı** (varsayılan): overlay ilk kullanımda oluşturulur, RAM harcamaz<br>• **Açık**: ek RAM karşılığında anında açılış |
 | PrintScreen tuşunu devral | Windows'un PrintScreen kısayolunu (Ekran Alıntısı Aracı) kapatır; tuş yalnızca ScreenshotOn'u açar (varsayılan: açık) |
 
 ---
@@ -68,89 +74,99 @@ Tek bir genel kısayol ile ekranın herhangi bir bölgesini yakalayın; kayıps�
 ## Kurulum
 
 1. [GitHub Releases](https://github.com/anilcakiro/screenshoton/releases/latest) sayfasından `ScreenshotOn-Setup.exe` dosyasını indirin.
-2. Yürütülebilir dosyayı çalıştırın — kurulum `%LocalAppData%\Programs\Wareon\ScreenshotOn` altına yapılır, yönetici izni gerekmez.
+2. Yürütülebilir dosyayı çalıştırın — kurulum yönetici izni gerektirmeden kullanıcı bazlı olarak `%LOCALAPPDATA%\ScreenshotOn` altına yapılır.
 3. `PrintScreen` tuşuna basarak overlay'i başlatın, bölgeyi seçin ve kopyalayın.
 
 ## Teknoloji
 
-| Katman    | Teknoloji                          |
-| --------- | ---------------------------------- |
-| Backend   | Go, [Wails v3](https://v3.wails.io) |
-| Frontend  | React 19, TypeScript, Tailwind CSS |
-| Paket     | Wails NSIS installer (kullanıcı bazlı, UAC yok) |
-| Güncelleme | GitHub Releases + Wails updater   |
+| Katman | Teknoloji |
+| --- | --- |
+| Backend | Rust, [Tauri 2](https://tauri.app), Windows Graphics Capture, Win32 API'leri |
+| Frontend | React 19, TypeScript, Tailwind CSS 4 |
+| Paket | Tauri NSIS installer (kullanıcı bazlı, UAC yok) |
+| Güncelleme | Ed25519 imzalı SHA-256 manifestle GitHub Releases |
 
 ## Başlarken
 
 ### Gereksinimler
 
-- [Go](https://go.dev/dl/) 1.26+
-- [Node.js](https://nodejs.org/) 20+
-- [Wails3 CLI](https://v3.wails.io/getting-started/installation) (`wails3`)
-- [NSIS](https://nsis.sourceforge.io) — sadece installer paketi için gerekli
+- [Rust](https://rustup.rs) (stable MSVC toolchain)
+- [Node.js](https://nodejs.org/) 20.19+ veya 22.12+
+- Microsoft Edge WebView2 Runtime
+- Tauri CLI 2 (aşağıda `npx` ile çalıştırılır)
 
 ### Geliştirme
 
 ```sh
-wails3 dev
+cd frontend
+npm install
+cd ../src-tauri
+cargo run
 ```
 
-### Build
+Debug derlemeleri, Vite geliştirme sunucusu çalışmıyorsa `http://localhost:5173` üzerinde otomatik olarak başlatır. Dashboard canlı arayüzü geliştirme sunucusundan yükler.
+
+### Production Build
+
+Önce frontend'i derleyin; böylece çıktısı çalıştırılabilir dosyanın içine gömülür:
 
 ```sh
-wails3 build
+cd frontend
+npm run build
+cd ../src-tauri
+cargo build --release
 ```
 
-`bin/screenshoton.exe` üretir. `frontend/bindings/` altındaki frontend binding'leri Wails tarafından otomatik üretilir — düzenlemeyin veya commit'lemeyin.
+Çalıştırılabilir dosya Cargo'nun hedef klasörüne yazılır (standart yerel derlemede `target/release/screenshoton.exe`).
 
 ### Installer
 
+Depo kökünden, frontend'i derledikten sonra:
+
 ```sh
-wails3 package INSTALL_SCOPE=user
+npx @tauri-apps/cli@2.13.1 build --bundles nsis
 ```
 
-`bin/ScreenshotOn-Setup.exe` üretir; `%LocalAppData%` altına yönetici izni olmadan kurulur.
+Kullanıcı bazlı NSIS installer'ı Cargo'nun `release/bundle/nsis/` klasörüne üretir; yönetici izni olmadan `%LOCALAPPDATA%\ScreenshotOn` altına kurulur.
 
-## Proje yapısı
+## Proje Yapısı
 
 ```
-├── main.go               # Uygulama giriş noktası, pencere, updater bağlantısı
-├── services/             # Go backend servisleri (yakalama, ayarlar, geçmiş, kısayollar, güncelleme)
-├── frontend/             # React + TypeScript arayüzü
-│   └── src/
-│       ├── pages/        # Home, Overlay, Settings, Selection, KeyboardShortcuts
-│       ├── layouts/      # Uygulama kabuğu ve kenar çubuğu
-│       ├── stores/       # Zustand state
-│       └── i18n/         # tr.json / en.json çevirileri
-├── build/                # İkonlar, Windows metadata, NSIS şablonları, Taskfile'lar
-└── Taskfile.yml          # Wails build görevleri
+├── frontend/                 # React + TypeScript arayüzü
+│   ├── src/
+│   │   ├── pages/            # Home, Overlay, Selection, Editor, Settings, KeyboardShortcuts
+│   │   ├── stores/           # UI ve geçmiş durumu
+│   │   ├── i18n/             # tr.json / en.json çevirileri
+│   │   └── lib/              # Tauri komut bağlantıları
+│   └── dist/                 # Production frontend çıktısı (uygulamaya gömülür)
+├── src-tauri/                # Rust backend ve Tauri yapılandırması
+│   ├── src/                  # Yakalama, overlay, geçmiş, ayarlar, kısayollar, updater
+│   ├── examples/             # Release imzalama / doğrulama aracı
+│   ├── capabilities/         # Tauri izinleri
+│   └── tauri.conf.json       # Uygulama bilgisi, sürüm, pencere ayarları
+├── PRIVACY.md                # Gizlilik politikası
+└── RELEASE.md                # Sürüm ve güncelleme imzalama rehberi
 ```
 
-## Sürümler & güncellemeler
+## Sürümler & Güncellemeler
 
-Her release şu asset'leri içermelidir:
+Her sürüm şu asset'leri içerir:
 
-| Asset                                   | Amaç                                      |
-| --------------------------------------- | ----------------------------------------- |
-| `ScreenshotOn-Setup.exe`                | NSIS installer — ilk kurulum için          |
+| Asset | Amaç |
+| --- | --- |
+| `ScreenshotOn-Setup.exe` | NSIS installer — ilk kurulum için |
 | `ScreenshotOn-Update-windows-amd64.exe` | Düz binary — uygulama içi updater bunu kullanır |
-| `SHA256SUMS`                            | Güncelleme doğrulaması için checksum dosyası |
+| `SHA256SUMS` | Sürüm çalıştırılabilir dosyalarının SHA-256 checksum'ları |
+| `SHA256SUMS.sig` | `SHA256SUMS` üzerindeki Ed25519 imzası |
 
-Üç asset'in hepsini tek komutla üretin:
+Uygulama içi updater en son GitHub sürümünü kontrol eder; yalnızca sürüm daha yeniyse ve imzalı checksum manifesti ile çalıştırılabilir dosya uygulamaya gömülü açık anahtarla doğrulanırsa güncelleme önerir. İmza dosyası bulunmayan bir sürüm güncelleme olarak önerilmez.
 
-```sh
-wails3 task windows:release SIGN_THUMBPRINT=<sertifika-thumbprint>
-```
+Uygulama sürümü tek yerde, `src-tauri/tauri.conf.json` içindeki `version` alanında tutulur. Tag'lemeden önce buradan yükseltin.
 
-Bu komut production build'i çalıştırır, NSIS installer'ı paketler, binary'yi `ScreenshotOn-Update-windows-amd64.exe` olarak kopyalar, iki exe'yi de imzalar ve `SHA256SUMS` dosyasını üretir — hepsi `bin/` içinde. Authenticode imzasını atlamak için `SIGN_THUMBPRINT` parametresini vermeyin.
+## Gizlilik
 
-Alternatif olarak checksum'u build sonrası elle üretebilirsiniz:
+ScreenshotOn ekran görüntülerini, ayarlarını ve geçmişini bilgisayarınızda saklar. Telemetri, analitik veya reklam içermez ve yakalamalarınızı iletmez. Ağ erişimi yalnızca bir güncellemeyi kontrol ettiğinizde veya kurduğunuzda GitHub Releases ile sınırlıdır. Ayrıntılar için [PRIVACY.md](PRIVACY.md) dosyasına bakın.
 
-```sh
-# Windows (PowerShell)
-Get-FileHash .\ScreenshotOn-Update-windows-amd64.exe -Algorithm SHA256
-# veya sha256sum ile:
-sha256sum ScreenshotOn-Update-windows-amd64.exe > SHA256SUMS
-```
+## Lisans
 
-Tag'lemeden önce `services/update.go` içindeki `AppVersion`'ı yükseltin; updater karşılaştırmayı buna göre yapar.
+[MIT](LICENSE) © 2026 anilcakiro

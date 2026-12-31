@@ -1,5 +1,3 @@
-
-
 https://github.com/user-attachments/assets/786a94a4-5b5e-4c4d-bfc2-7d341b138c13
 
 # ScreenshotOn
@@ -8,18 +6,20 @@ A fast, lightweight screenshot tool for Windows.
 
 Capture any region of your screen with a single global hotkey; copy it to the clipboard or save it as a lossless PNG, and optionally annotate it with drawing tools.
 
-[🇹🇷 Türkçe](README.tr.md)
+[🇹🇷 Türkçe](README.tr.md) · [Privacy Policy](PRIVACY.md)
 
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
-![Go](https://img.shields.io/badge/Go-1.26-00ADD8)
-![Wails](https://img.shields.io/badge/Wails-v3-1E90FF)
-![React](https://img.shields.io/badge/React-19-61DAFB)
+![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
 
 ## Features
 
 ### Capture
+- Fast fullscreen capture with Windows Graphics Capture, with a GDI fallback
 - Free-form region selection on a fullscreen overlay
 - Live dimension indicator and 8-way resizing
 - Consistent behavior on high-DPI displays
@@ -29,20 +29,22 @@ Capture any region of your screen with a single global hotkey; copy it to the cl
 - Five tools: pen, arrow, rectangle, ellipse, and auto-numbered pin
 - Seven colors, undo, and clear-all
 - Annotations are exported together with the selection to clipboard or file
+- Re-open captured images from history in the editor
 
 ### History
 - Captures are automatically added to history
 - Thumbnail grid, date-based grouping, and lightbox preview
-- Delete individually or all at once, re-copy from history
+- Delete individually or all at once, re-copy from history, or edit an image
 
 ### Sharing
 - One-click copy to clipboard or save as PNG
 - Post-selection behavior can be triggered automatically
 
 ### Platform
-- Launch at Windows sign-in
-- System tray integration
-- Verified in-app updates
+- Global hotkey (default `PrintScreen`)
+- Launch at Windows sign-in and run in the system tray
+- Verified in-app updates with signed checksums
+- Turkish and English interface with light, dark, and system themes
 
 ---
 
@@ -51,13 +53,15 @@ Capture any region of your screen with a single global hotkey; copy it to the cl
 | Setting | Description |
 |---|---|
 | Global hotkey | Default `PrintScreen` — opens the overlay; all shortcuts are remappable |
-| Overlay shortcuts | Customize copy, save, and cancel keys |
-| Post-selection behavior | Manual, auto-copy, or auto-save |
+| Overlay shortcuts | Customize copy, save, reselect, and cancel keys |
+| After selection | Manual, Copy, or Save |
+| Add copied items to history | Show clipboard-copied images in the history gallery; when off, only saved files are listed |
 | Save folder | Changeable via a local directory picker (default: `Pictures\ScreenshotOn`) |
+| Auto Save | Copied images are also written to the save folder |
 | Theme | Light, dark, or follow the Windows system theme |
 | Language | Turkish or English — auto-detected from the PC locale |
 | Start with Windows | Run automatically at sign-in |
-| Preload overlay | Silently loads the overlay window into memory ~10s after startup; the first screenshot opens almost instantly.<br>• **Off** (default): the overlay is created on first use and consumes no RAM<br>• **On**: instant open in exchange for ~200 MB of additional RAM |
+| Preload overlay | Silently loads the overlay window into memory ~10s after startup; the first screenshot opens almost instantly.<br>• **Off** (default): the overlay is created on first use and consumes no RAM<br>• **On**: instant open in exchange for additional RAM |
 | Take over PrintScreen | Disables the Windows Print Screen shortcut (Snipping Tool) so the key only starts ScreenshotOn (default: on) |
 
 ---
@@ -70,89 +74,99 @@ Capture any region of your screen with a single global hotkey; copy it to the cl
 ## Installation
 
 1. Download `ScreenshotOn-Setup.exe` from [GitHub Releases](https://github.com/anilcakiro/screenshoton/releases/latest).
-2. Run the executable — it installs to `%LocalAppData%\Programs\Wareon\ScreenshotOn` without admin rights.
+2. Run the executable — it installs per-user to `%LOCALAPPDATA%\ScreenshotOn` without admin rights.
 3. Press `PrintScreen` to open the overlay, select a region, and copy it.
 
 ## Tech Stack
 
-| Layer    | Technology                        |
-| -------- | --------------------------------- |
-| Backend  | Go, [Wails v3](https://v3.wails.io) |
-| Frontend | React 19, TypeScript, Tailwind CSS |
-| Package  | Wails NSIS installer (per-user, no UAC) |
-| Updates  | GitHub Releases + Wails updater   |
+| Layer | Technology |
+| --- | --- |
+| Backend | Rust, [Tauri 2](https://tauri.app), Windows Graphics Capture, Win32 APIs |
+| Frontend | React 19, TypeScript, Tailwind CSS 4 |
+| Package | Tauri NSIS installer (per-user, no UAC) |
+| Updates | GitHub Releases with Ed25519-signed SHA-256 manifest |
 
 ## Getting Started
 
 ### Prerequisites
 
-- [Go](https://go.dev/dl/) 1.26+
-- [Node.js](https://nodejs.org/) 20+
-- [Wails3 CLI](https://v3.wails.io/getting-started/installation) (`wails3`)
-- [NSIS](https://nsis.sourceforge.io) — only needed for installer packaging
+- [Rust](https://rustup.rs) (stable MSVC toolchain)
+- [Node.js](https://nodejs.org/) 20.19+ or 22.12+
+- Microsoft Edge WebView2 Runtime
+- Tauri CLI 2 (run through `npx` below)
 
 ### Development
 
 ```sh
-wails3 dev
+cd frontend
+npm install
+cd ../src-tauri
+cargo run
 ```
 
-### Build
+Debug builds start the Vite dev server automatically on `http://localhost:5173` when it is not already running. The dashboard loads the live frontend from the dev server.
+
+### Production Build
+
+Build the frontend first so its output can be embedded in the executable:
 
 ```sh
-wails3 build
+cd frontend
+npm run build
+cd ../src-tauri
+cargo build --release
 ```
 
-Produces `bin/screenshoton.exe`. Frontend bindings under `frontend/bindings/` are generated automatically by Wails — do not edit or commit them.
+The executable is written to Cargo's target directory (`target/release/screenshoton.exe` for a standard local build).
 
 ### Installer
 
+From the repository root, after building the frontend:
+
 ```sh
-wails3 package INSTALL_SCOPE=user
+npx @tauri-apps/cli@2.13.1 build --bundles nsis
 ```
 
-Produces `bin/ScreenshotOn-Setup.exe`, installed per-user under `%LocalAppData%` without admin rights.
+Produces the per-user NSIS installer under Cargo's `release/bundle/nsis/` directory, installed to `%LOCALAPPDATA%\ScreenshotOn` without admin rights.
 
 ## Project Structure
 
 ```
-├── main.go               # App entry point, window, updater wiring
-├── services/             # Go backend services (capture, settings, history, hotkeys, updates)
-├── frontend/             # React + TypeScript frontend
-│   └── src/
-│       ├── pages/        # Home, Overlay, Settings, Selection, KeyboardShortcuts
-│       ├── layouts/      # App shell and sidebar
-│       ├── stores/       # Zustand state
-│       └── i18n/         # tr.json / en.json translations
-├── build/                # Icons, Windows metadata, NSIS templates, Taskfiles
-└── Taskfile.yml          # Wails build tasks
+├── frontend/                 # React + TypeScript frontend
+│   ├── src/
+│   │   ├── pages/            # Home, Overlay, Selection, Editor, Settings, KeyboardShortcuts
+│   │   ├── stores/           # UI and history state
+│   │   ├── i18n/             # tr.json / en.json translations
+│   │   └── lib/              # Tauri command bindings
+│   └── dist/                 # Production frontend build (embedded in the app)
+├── src-tauri/                # Rust backend and Tauri configuration
+│   ├── src/                  # Capture, overlay, history, settings, hotkeys, updater
+│   ├── examples/             # Release signing / verification helper
+│   ├── capabilities/         # Tauri permissions
+│   └── tauri.conf.json       # App metadata, version, window configuration
+├── PRIVACY.md                # Privacy policy
+└── RELEASE.md                # Release and update signing guide
 ```
 
 ## Releases & Updates
 
-Each release should provide these assets:
+Each release provides these assets:
 
-| Asset                                   | Purpose                                   |
-| --------------------------------------- | ----------------------------------------- |
-| `ScreenshotOn-Setup.exe`                | NSIS installer — first-time installation  |
-| `ScreenshotOn-Update-windows-amd64.exe` | Raw binary — used by the in-app updater   |
-| `SHA256SUMS`                            | Checksum sidecar for update verification  |
+| Asset | Purpose |
+| --- | --- |
+| `ScreenshotOn-Setup.exe` | NSIS installer — first-time installation |
+| `ScreenshotOn-Update-windows-amd64.exe` | Raw binary — used by the in-app updater |
+| `SHA256SUMS` | SHA-256 checksums for the release executables |
+| `SHA256SUMS.sig` | Ed25519 signature over `SHA256SUMS` |
 
-Produce all three assets in one command:
+The in-app updater checks the latest GitHub release and only offers an update when the version is newer and the signed checksum manifest and executable verify against the public key embedded in the app. A release without its signature file is not offered as an update.
 
-```sh
-wails3 task windows:release SIGN_THUMBPRINT=<your-cert-thumbprint>
-```
+The single app version lives in `src-tauri/tauri.conf.json` (`version`). Bump it before tagging a release.
 
-This runs the production build, packages the NSIS installer, copies the binary to `ScreenshotOn-Update-windows-amd64.exe`, signs both executables, and generates `SHA256SUMS` — all inside `bin/`. Omit `SIGN_THUMBPRINT` to skip Authenticode signing.
+## Privacy
 
-Alternatively, generate the checksum manually after building:
+ScreenshotOn keeps screenshots, settings, and history on your PC. It does not include telemetry, analytics, or advertising, and it does not transmit your captures. Network access is limited to GitHub Releases when you check for or install an update. See [PRIVACY.md](PRIVACY.md) for full details.
 
-```sh
-# Windows (PowerShell)
-Get-FileHash .\ScreenshotOn-Update-windows-amd64.exe -Algorithm SHA256
-# or with sha256sum:
-sha256sum ScreenshotOn-Update-windows-amd64.exe > SHA256SUMS
-```
+## License
 
-Bump `AppVersion` in `services/update.go` before tagging so the updater compares correctly.
+[MIT](LICENSE) © 2026 anilcakiro

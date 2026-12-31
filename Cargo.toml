@@ -1,0 +1,6 @@
+# Workspace manifest for the public ScreenshotOn repository.
+[workspace]
+resolver = "3"
+members = [
+    "src-tauri",
+]

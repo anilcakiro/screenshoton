@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpCircle, Keyboard, Languages, Monitor, Moon, Power, RefreshCw, Sun, Zap } from "lucide-react";
-import { Events } from "@wailsio/runtime";
-import { CheckForUpdate, DownloadUpdate, GetSettings, GetVersion, InstallUpdate, SaveSettings } from "@wails/wareon/services/screenshotservice";
-import type { AppSettings, UpdateInfo } from "@wails/wareon/services/models";
+import { onEvent } from "../lib/backend";
+import {
+    checkForUpdate,
+    downloadUpdate,
+    getSettings,
+    getVersion,
+    installUpdate as installBackendUpdate,
+    saveSettings,
+    type AppSettings,
+    type UpdateInfo,
+} from "../lib/backend";
 import { cn } from "cn";
 
 type ThemeChoice = "system" | "light" | "dark";
@@ -24,13 +32,13 @@ export default function Settings() {
     const [installing, setInstalling] = useState<number | null>(null);
 
     useEffect(() => {
-        void GetSettings()
+        void getSettings()
             .then((s) => s && setSettings(s))
             .catch(() => { });
-        void GetVersion()
+        void getVersion()
             .then((v) => setVersion(v))
             .catch(() => { });
-        return Events.On("update:progress", (ev: any) => {
+        return onEvent<number>("update:progress", (ev) => {
             const p = ev?.data;
             if (typeof p === "number") setInstalling(p);
         });
@@ -41,8 +49,8 @@ export default function Settings() {
         setInstalling(0);
         setError(null);
         try {
-            await DownloadUpdate();
-            await InstallUpdate();
+            await downloadUpdate();
+            await installBackendUpdate();
         } catch (err: any) {
             setInstalling(null);
             setError(err?.message || t("settings.updateFailed"));
@@ -53,7 +61,7 @@ export default function Settings() {
         setChecking(true);
         setUpdate(null);
         try {
-            setUpdate(await CheckForUpdate());
+            setUpdate(await checkForUpdate());
         } catch {
             setUpdate({ current: version, latest: "", updateAvailable: false, releaseUrl: "", error: t("settings.updateFailed") });
         } finally {
@@ -65,7 +73,7 @@ export default function Settings() {
         if (!settings) return;
         const next = { ...settings, ...patch };
         try {
-            await SaveSettings(next);
+            await saveSettings(next);
             setSettings(next);
             setError(null);
         } catch (err: any) {

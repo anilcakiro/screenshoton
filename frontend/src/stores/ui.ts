@@ -1,7 +1,5 @@
-import { GetTheme } from "@wails/wareon/services/themestate";
-import { GetSettings } from "@wails/wareon/services/screenshotservice";
 import { create } from "zustand";
-import { Events } from "@wailsio/runtime";
+import { getSettings, getTheme, onEvent } from "../lib/backend";
 
 type Theme = "light" | "dark";
 export type ThemeMode = "system" | "light" | "dark";
@@ -22,7 +20,7 @@ function applyTheme(theme: Theme) {
 async function resolveTheme(mode: ThemeMode, fallback: Theme): Promise<Theme> {
     if (mode !== "system") return mode;
     try {
-        return ((await GetTheme()) as Theme) ?? fallback;
+        return (await getTheme()) ?? fallback;
     } catch {
         return fallback;
     }
@@ -35,28 +33,28 @@ export const useUiStore = create<UiState>((set, get) => ({
 
     fetchTheme: async () => {
         if (get().initialized) return;
-        const sys = ((await GetTheme()) as Theme) ?? "light";
+        const sys = (await getTheme()) ?? "light";
         let mode: ThemeMode = "system";
         try {
-            const st = await GetSettings();
+            const st = await getSettings();
             const raw = st?.theme;
             if (raw === "system" || raw === "light" || raw === "dark") mode = raw;
-        } catch {}
+        } catch { /* keep system default when settings are unavailable */ }
         const theme = await resolveTheme(mode, sys);
         set({ theme, mode, initialized: true });
         applyTheme(theme);
     },
     initListener: () => {
         const unsubs = [
-            Events.On("app:themeChanged", (event: any) => {
-                const sys = event?.data?.theme as Theme | undefined;
+            onEvent<{ theme: Theme }>("app:themeChanged", (event) => {
+                const sys = event?.data?.theme;
                 if (!sys) return;
                 const mode = get().mode;
                 const theme: Theme = mode === "system" ? sys : mode;
                 set({ theme });
                 applyTheme(theme);
             }),
-            Events.On("app:settings-changed", (event: any) => {
+            onEvent<{ settings: { theme?: string } }>("app:settings-changed", (event) => {
                 const raw = event?.data?.settings?.theme;
                 if (raw !== "system" && raw !== "light" && raw !== "dark") return;
                 const m: ThemeMode = raw;
@@ -67,7 +65,7 @@ export const useUiStore = create<UiState>((set, get) => ({
             }),
         ];
         return () => {
-            for (const u of unsubs) (u as { (): void })?.();
+            for (const unsub of unsubs) unsub();
         };
     },
     setTheme: async (m) => {

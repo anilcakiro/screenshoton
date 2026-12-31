@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import i18n from "../i18n";
-import { Events } from "@wailsio/runtime";
+import { onEvent, type HistoryItem } from "../lib/backend";
 import { CalendarDays, Check, ChevronRight, Clipboard, Copy, Image as ImageIcon, ImageOff, LayoutGrid, Pencil, Trash2 } from "lucide-react";
 import { useHistoryStore } from "@stores/history";
-import type { HistoryItem } from "@wails/wareon/services/models";
 
 const formatBytes = (n: number) =>
     n >= 1024 * 1024
@@ -144,9 +143,11 @@ export default function Home() {
 
     useEffect(() => {
         void fetchHistory();
-        const off = Events.On("history:changed", () => void fetchHistory());
+        const off = onEvent("history:changed", () => {
+            void fetchHistory();
+        });
         return () => {
-            if (typeof off === "function") off();
+            off();
         };
     }, [fetchHistory]);
 

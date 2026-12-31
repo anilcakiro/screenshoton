@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Application, Window } from "@wailsio/runtime";
+import {
+    beginWindowDrag,
+    copyAnnotatedPNG,
+    hideWindow,
+    quitApp,
+    readHistoryImage,
+    saveAnnotatedPNG,
+} from "../lib/backend";
 import {
     ArrowLeft,
     ArrowUpRight,
@@ -18,7 +25,7 @@ import {
     Undo2,
     X,
 } from "lucide-react";
-import { CopyAnnotatedPNG, ReadHistoryImage, SaveAnnotatedPNG } from "@wails/wareon/services/screenshotservice";
+
 import {
     Annotation,
     DrawTool,
@@ -65,6 +72,24 @@ export default function Editor() {
     const [toast, setToast] = useState<string | null>(null);
     const toastTimer = useRef<number | null>(null);
     const busy = useRef(false);
+    const [dragging, setDragging] = useState(false);
+
+    // Eased window drag: Rust moves the window toward the cursor and resolves
+    // once the window has settled after release, so the lift effect stays on
+    // for the whole drag.
+    const handleDragStart = async (event: MouseEvent<HTMLDivElement>) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setDragging(true);
+        try {
+            await beginWindowDrag();
+        } catch (error) {
+            console.error("window drag failed:", error);
+        } finally {
+            setDragging(false);
+        }
+    };
 
     const flash = useCallback((message: string, duration = 2400) => {
         if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -89,7 +114,7 @@ export default function Editor() {
             setError(t("editor.notFound"));
             return;
         }
-        ReadHistoryImage(path)
+        readHistoryImage(path)
             .then((url) => {
                 if (cancelled) return;
                 if (!url) {
@@ -302,7 +327,7 @@ export default function Editor() {
         try {
             const data = await buildPNG();
             if (!data) return;
-            await CopyAnnotatedPNG(data);
+            await copyAnnotatedPNG(data);
             flash(t("editor.copied"));
         } catch (e) {
             console.error("CopyAnnotatedPNG failed:", e);
@@ -318,7 +343,7 @@ export default function Editor() {
         try {
             const data = await buildPNG();
             if (!data) return;
-            const saved = await SaveAnnotatedPNG(data);
+            const saved = await saveAnnotatedPNG(data);
             flash(t("editor.saved", { file: fileName(saved) }), 3200);
         } catch (e) {
             console.error("SaveAnnotatedPNG failed:", e);
@@ -349,7 +374,11 @@ export default function Editor() {
     }, [back, copy, save]);
 
     return (
-        <div className="flex h-screen w-screen flex-col overflow-hidden rounded-2xl border border-window-b bg-background">
+        <div
+            className={`flex h-screen w-screen flex-col overflow-hidden rounded-2xl bg-background transition-transform duration-200 ease-out ${
+                dragging ? "scale-[0.985]" : "scale-100"
+            }`}
+        >
             <header className="flex h-16.5 max-h-16.25! shrink-0 items-center gap-2 border-b border-window-b bg-background px-3">
                 <button
                     onClick={back}
@@ -365,17 +394,17 @@ export default function Editor() {
                     </p>
                 </div>
                 <div
-                    className="min-w-0 flex-1 self-stretch"
-                    style={{ "--wails-non-client-region": "caption" } as React.CSSProperties}
+                    onMouseDown={(event) => void handleDragStart(event)}
+                    className="min-w-0 flex-1 self-stretch cursor-grab active:cursor-grabbing"
                 />
                 <button
-                    onClick={() => void Window.Hide()}
+                    onClick={() => void hideWindow()}
                     className="win-btn win-btn--min"
                 >
                     <Minus className="size-4.5" />
                 </button>
                 <button
-                    onClick={() => void Application.Quit()}
+                    onClick={() => void quitApp()}
                     className="win-btn win-btn--close"
                 >
                     <X className="size-4.5" />

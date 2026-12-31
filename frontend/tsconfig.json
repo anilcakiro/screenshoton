@@ -27,12 +27,10 @@
       "@layouts/*": ["./src/layouts/*"],
       "@assets/*": ["./src/assets/*"],
       "@stores/*": ["./src/stores/*"],
-      "@ui/*": ["./src/components/ui/*"],
       "@wareon/*": ["./src/components/wareon/*"],
       "cn": ["./src/lib/cn"],
-      "cn/*": ["./src/lib/cn/*"],
-      "@wails/*": ["./bindings/*"]
+      "cn/*": ["./src/lib/cn/*"]
     }
   },
-  "include": ["src", "bindings"]
+  "include": ["src"]
 }

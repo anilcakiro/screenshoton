@@ -1,9 +1,8 @@
-.task
-.wails
-bin
+target/
+dist/
+node_modules/
+src-tauri/gen/
 *.exe
-*.syso
-frontend/dist
-frontend/node_modules
-frontend/bindings
-publish.ps1
+*.pdb
+*.log
+.DS_Store
